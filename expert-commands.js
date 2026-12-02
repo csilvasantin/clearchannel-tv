@@ -28,6 +28,8 @@
     {id: 'altadis', circuit: 'altadis_espana', label: 'Altadis España', es: 'Altadis España · Xtancos', en: 'Altadis Spain · Xtancos', aliases: ['altadis espana', 'altadis spain', 'altadis xtancos'], exactAliases: ['xtancos altadis', 'estancos altadis'], guardPrefixes: ['xtanc', 'estanc'], marca: 'altadis', excludes: ['jti'], featured: true},
     {id: 'alcampo', circuit: 'alcampo', label: 'Alcampo', es: 'Alcampo · supermercados', en: 'Alcampo · supermarkets', aliases: ['auchan'], featured: true},
     {id: 'canalkiosk', circuit: 'kioskos', label: 'CanalKiosk', es: 'CanalKiosk · kioskos de prensa', en: 'CanalKiosk · press kiosks', aliases: ['canal kiosk', 'kioskos', 'kiosko', 'kioscos', 'kiosco', 'kiosk', 'kiosks'], featured: true},
+    // Kioskos de prensa de Gràcia (Carlos, 2-dic-2026): /demo dooh gracia · ?ax_cmd=demo-dooh-gracia · ?circuit=kioskos_gracia&tour=1.
+    {id: 'gracia', circuit: 'kioskos_gracia', label: 'Kioskos de Gràcia', es: 'CanalKiosk · kioskos de prensa de Gràcia', en: 'CanalKiosk · Gràcia press kiosks', aliases: ['gracia kioskos', 'gracia kioscos']},
     {id: 'jti', circuit: 'jti_xtanco', label: 'JTI Xtanco', es: 'JTI Xtanco España', en: 'JTI Xtanco Spain', aliases: ['jti xtanco', 'xtanco', 'xtancos'], featured: true},
     {id: 'estancos', circuit: 'estancos', label: 'Estancos', es: 'Xtanco Nacional · estancos', en: 'National Xtanco · tobacconists', aliases: ['estanco', 'xtanco nacional', 'tobacconists']},
     {id: 'decathlon', circuit: 'decathlon', label: 'Decathlon', es: 'Decathlon España', en: 'Decathlon Spain', aliases: []},

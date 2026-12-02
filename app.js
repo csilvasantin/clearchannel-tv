@@ -27,10 +27,10 @@ const CIRCUIT_SCOPE_OPTIONS = [
   {value:'local', labelKey:'scope_local'},
 ];
 const CIRCUIT_IDS_BY_SCOPE = {
-  all: ['all', 'dooh_total', 'cafebreria', 'admiraxperience', 'metro_bcn', 'kioskos', 'estancos', 'altadis_bcn', 'jti_xtanco', 'alsea_starbucks', 'alsea_mexico', 'altadis_espana', 'alcampo', 'decathlon', 'bbva', 'caixabank', 'banorte_mx', 'elcorteingles', 'correos', 'multiopticas', 'palacio', 'liverpool_mx', 'desigual', 'mango', 'retail'],
+  all: ['all', 'dooh_total', 'cafebreria', 'admiraxperience', 'metro_bcn', 'kioskos', 'kioskos_gracia', 'estancos', 'altadis_bcn', 'jti_xtanco', 'alsea_starbucks', 'alsea_mexico', 'altadis_espana', 'alcampo', 'decathlon', 'bbva', 'caixabank', 'banorte_mx', 'elcorteingles', 'correos', 'multiopticas', 'palacio', 'liverpool_mx', 'desigual', 'mango', 'retail'],
   global: ['desigual', 'mango'],
   national: ['estancos', 'jti_xtanco', 'alsea_starbucks', 'alsea_mexico', 'altadis_espana', 'alcampo', 'decathlon', 'bbva', 'caixabank', 'banorte_mx', 'elcorteingles', 'correos', 'multiopticas', 'palacio', 'liverpool_mx'],
-  city: ['cafebreria', 'metro_bcn', 'kioskos', 'altadis_bcn', 'admiraxperience'],
+  city: ['cafebreria', 'metro_bcn', 'kioskos', 'kioskos_gracia', 'altadis_bcn', 'admiraxperience'],
   local: ['all', 'cafebreria', 'admiraxperience'],
 };
 const BUILTIN_CIRCUITS = new Set(CIRCUIT_IDS_BY_SCOPE.all);
@@ -278,7 +278,7 @@ const I18N = {
     scope_all:'Todos', scope_global:'Global', scope_national:'Nacional', scope_city:'Ciudad', scope_local:'Local',
     circuit_panel_title:'Seleccionar circuito', target_panel_title:'Seleccionar target', target_panel_hint:'Estos criterios segmentan la creación de contenidos.',
     circuit_metro_bcn:'Metro Barcelona Ciudad', circuit_desigual:'Desigual Global', circuit_mango:'Mango Global',
-    circuit_kioskos:'Kioskos de prensa', circuit_all:'Todos los puntos locales',
+    circuit_kioskos:'Kioskos de prensa', circuit_kioskos_gracia:'Kioskos de prensa · Gràcia', circuit_all:'Todos los puntos locales',
     circuit_estancos:'Xtanco Nacional', circuit_jti_xtanco:'Circuito JTI Xtanco España 100', circuit_altadis_bcn:'Altadis · Estancos Barcelona 9', circuit_alsea_starbucks:'Starbucks España · 3 destinos', circuit_cafebreria:'Cafebrería · Proyecto independiente', circuit_alsea_mexico:'Alsea México · Starbucks (10)', circuit_altadis_espana:'Altadis España · Xtancos (10)', circuit_alcampo:'Alcampo · Supermercados (102)', circuit_decathlon:'Decathlon España', circuit_palacio:'El Palacio de Hierro · México', circuit_liverpool_mx:'Liverpool · México', circuit_bbva:'BBVA · España', circuit_banorte_mx:'Banorte · México', circuit_caixabank:'La Caixa / CaixaBank · Barcelona', circuit_elcorteingles:'El Corte Inglés · España', circuit_correos:'Correos · España', circuit_multiopticas:'MultiÓpticas · España', circuit_retail:'Otros retail físicos',
     all_lines:'Todas las líneas', whole_line:'Toda línea', whole_circuit:'Todo circuito',
     points_label:'puntos', point_label:'punto', impr_day_compact:'impr/día', cpm_label:'CPM',
@@ -414,7 +414,7 @@ const I18N = {
     scope_all:'All', scope_global:'Global', scope_national:'National', scope_city:'City', scope_local:'Local',
     circuit_panel_title:'Select circuit', target_panel_title:'Select target', target_panel_hint:'These criteria segment content creation.',
     circuit_metro_bcn:'Barcelona Metro City', circuit_desigual:'Global Desigual', circuit_mango:'Mango Global',
-    circuit_kioskos:'Press kiosk', circuit_all:'All local registered points',
+    circuit_kioskos:'Press kiosk', circuit_kioskos_gracia:'Press kiosks · Gràcia', circuit_all:'All local registered points',
     circuit_estancos:'National Xtanco', circuit_jti_xtanco:'JTI Xtanco Spain 100 circuit', circuit_altadis_bcn:'Altadis · Barcelona tobacconists 9', circuit_alsea_starbucks:'Starbucks Spain · 3 destinations', circuit_cafebreria:'Cafebrería · Independent project', circuit_alsea_mexico:'Alsea Mexico · Starbucks (10)', circuit_altadis_espana:'Altadis Spain · Xtancos (10)', circuit_alcampo:'Alcampo · Supermarkets (102)', circuit_decathlon:'Decathlon Spain', circuit_palacio:'El Palacio de Hierro · Mexico', circuit_liverpool_mx:'Liverpool · Mexico', circuit_bbva:'BBVA · Spain', circuit_banorte_mx:'Banorte · Mexico', circuit_caixabank:'La Caixa / CaixaBank · Barcelona', circuit_elcorteingles:'El Corte Inglés · Spain', circuit_correos:'Correos · Spain', circuit_multiopticas:'MultiÓpticas · Spain', circuit_retail:'Other physical retail',
     all_lines:'All lines', whole_line:'Whole line', whole_circuit:'Whole circuit',
     points_label:'points', point_label:'point', impr_day_compact:'impr/day', cpm_label:'CPM',
@@ -935,6 +935,15 @@ async function precalcularXpacios(list) {
   }
 }
 
+// Kioskos de prensa del distrito de Gràcia (Carlos, 2-dic-2026 · historia DOOH Gràcia). Lista cerrada por id, en orden
+// de recorrido de Lesseps a Jardinets, comprobada contra OpenStreetMap (Nominatim, suburb = Gràcia). Fuera: bcn-kiosk-064
+// (Carrer de Provença, la Sagrada Família, l'Eixample) y bcn-kiosk-054 (Plaça de Lesseps, el Putxet i el Farró, Sarrià -
+// Sant Gervasi), aunque su addr diga «Gràcia». Es un subconjunto de CanalKiosk: el circuito de toda España no cambia.
+const KIOSKOS_GRACIA_IDS = Object.freeze(['kiosko-lesseps', 'bcn-kiosk-068', 'bcn-kiosk-005', 'bcn-kiosk-006', 'gracia',
+  'canalkiosk-gracia', 'bcn-kiosk-016', 'bcn-kiosk-027', 'bcn-kiosk-026', 'jardinets']);
+function isKioskoGraciaLocation(loc) {
+  return !!loc && KIOSKOS_GRACIA_IDS.includes(String(loc.id || '')) && isKioskoLocation(loc);
+}
 function isKioskoLocation(loc) {
   const hay = locTexto(loc).idNameKindAddr;
   return hay.includes('kiosko') || hay.includes('quiosco') || hay.includes('prensa');
@@ -1185,6 +1194,8 @@ function circuitDefinitionsCalculadas() {
   const metroItems = porRegla(isMetroBarcelonaLocation);
   const desigualItems = porRegla(isDesigualLocation);
   const kioskoItems = porRegla(isKioskoLocation);
+  const kioskoGraciaItems = kioskoItems.filter(isKioskoGraciaLocation)
+    .sort((x, y) => KIOSKOS_GRACIA_IDS.indexOf(x.id) - KIOSKOS_GRACIA_IDS.indexOf(y.id));
   const allItems = LOCATIONS.slice();
   const estancoItems = porRegla(isEstancoLocation);
   const mangoItems = porRegla(isMangoLocation);
@@ -1308,6 +1319,11 @@ function circuitDefinitionsCalculadas() {
       label: t('circuit_kioskos'),
       items: kioskoItems,
       segmentation: circuitSegmentationForItems(kioskoItems),
+    },
+    kioskos_gracia: {
+      label: t('circuit_kioskos_gracia'),
+      items: kioskoGraciaItems,
+      segmentation: circuitSegmentationForItems(kioskoGraciaItems),
     },
     all: {
       label: t('circuit_all'),
