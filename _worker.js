@@ -7,6 +7,7 @@ import { handleProyectos } from './server/proyectos.mjs';
 import {handleGlobalDemo} from './server/global-demo.mjs';
 import {onRequest as avatarAsk} from './avatar-ask.js';
 import { bizAssetPath, BIZ_ASSET_PREFIX, suiteCanonicalURL } from './server/biz-assets.mjs';
+import { ACCESO_PATH, handleAccesoDemos, guardaDemos, conNoindex, esRutaDemoProtegida } from './server/demos-protegidas.mjs';
 import { detalleProyectoURL } from './server/detalle-proyecto.mjs';
 import { esPrevioCircuito, handlePrevioCircuito } from './server/previo-circuito.mjs';
 import { esFicheroSeo, handleBizSeo, xpacioDeUrl, prepararXpacio, JSONLD_ORGANIZACION } from './server/biz-seo.mjs';
@@ -256,6 +257,8 @@ export default {
   async fetch(request, env, ctx) {
     // Previo del circuito para el mapa y la ficha (FLT-102666): sólo en admira.biz, su vista previa y local.
     if (esPrevioCircuito(new URL(request.url))) return handlePrevioCircuito(request, { waitUntil: ctx && typeof ctx.waitUntil === 'function' ? p => ctx.waitUntil(p) : null });
+    // /api/bugito/launch entrega la página de Bugito: misma verja que /bugito (demos protegidas, 29-12-2026).
+    if (new URL(request.url).pathname === '/api/bugito/launch') { var verjaLaunch = await guardaDemos(request); if (verjaLaunch) return verjaLaunch; }
     if (['/api/bugito/commands','/api/bugito/status','/api/bugito/launch'].includes(new URL(request.url).pathname)) return handleBugitoCommand(request,env);
     if (['/api/bugito/targets','/api/bugito/incidents','/api/bugito/owner'].includes(new URL(request.url).pathname)) return handleBugitoXpacios(request,env);
     if (new URL(request.url).pathname === '/avatar-ask') return avatarAsk({request});
@@ -267,6 +270,8 @@ export default {
     if (new URL(request.url).pathname === '/api/proyectos') return handleProyectos(request, env);
     if (new URL(request.url).pathname.startsWith('/api/orders')) return handleOrders(request, env);
     var url = new URL(request.url);
+    // Demos protegidas (29-12-2026): canje del ID token de Google por la cookie de las demos.
+    if (url.pathname === ACCESO_PATH) return handleAccesoDemos(request);
     // robots.txt y sitemaps propios de admira.biz (FLT-102678); clearchannel.tv sigue con los suyos.
     if (esFicheroSeo(url)) return handleBizSeo(request, { waitUntil: ctx && typeof ctx.waitUntil === 'function' ? p => ctx.waitUntil(p) : null });
     var agent = await agentLogin(request, url);
@@ -302,7 +307,11 @@ export default {
     // vez que el HTML; si no llega a tiempo o falla, la página sale con los metadatos genéricos (server/biz-seo.mjs).
     var xpacio = request.method === 'GET' || request.method === 'HEAD' ? xpacioDeUrl(url) : null;
     var xpacioListo = xpacio ? prepararXpacio(xpacio, url, { waitUntil: ctx && typeof ctx.waitUntil === 'function' ? p => ctx.waitUntil(p) : null }) : null;
+    // Demos protegidas (Carlos, 29-12-2026): /demo y /bugito con sus ficheros, solo con sesión de Google.
+    var demoProtegida = esRutaDemoProtegida(url.pathname);
+    if (demoProtegida) { var verjaDemo = await guardaDemos(request); if (verjaDemo) return verjaDemo; }
     var response = await env.ASSETS.fetch(assetRequest);
+    if (demoProtegida) response = conNoindex(response);
     if (plano && (request.method === 'GET' || request.method === 'HEAD')) return sharedPlan(response, url.pathname);
     var contentType = response.headers.get('content-type') || '';
     if (!contentType.includes('text/html')) return response;
