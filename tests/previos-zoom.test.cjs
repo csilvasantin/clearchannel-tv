@@ -190,7 +190,7 @@ test('app.js: sin peticiones nuevas para el directo (EMIT_NOW sale del sondeo de
   assert.match(read('comercial.mjs'), /anunciarAqui:id=>abrirConLocal\(id\)\};/);
   // Sólo admira.biz: el release lo publica en su lista cerrada, y el worker copia el módulo del endpoint.
   const html = read('index.html');
-  assert.ok(html.indexOf('previo.js?v=') < html.indexOf('previos-zoom.js?v=20261024-mismo-punto-1') && html.indexOf('previos-zoom.js?v=') < html.indexOf('app.js?v='));
+  assert.ok(html.indexOf('previo.js?v=') < html.indexOf('previos-zoom.js?v=20261230-creativo-1') && html.indexOf('previos-zoom.js?v=') < html.indexOf('app.js?v='));
   assert.match(read('server/biz-assets.mjs'), /'previos-zoom\.js',/);
   assert.match(read('scripts/build-biz-release.mjs'), /copyFileSync\(join\(root, 'server\/previo-circuito\.mjs'\), join\(out, 'server\/previo-circuito\.mjs'\)\);/);
 });
