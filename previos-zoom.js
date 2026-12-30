@@ -37,14 +37,14 @@
   const ESPERA_MS = 700, ESPERA_MAX = 6;
   const ENDPOINT = '/api/previo/circuito';
   const STOCK_POSTER = 'https://api.admira.store/stock/poster/';
-  const NIVELES = ['directo', 'dooh', 'circuito', 'ninguno'];
+  const NIVELES = ['demo', 'directo', 'dooh', 'circuito', 'ninguno'];
   const TEXTOS = {
     es: { pz_cta: '💼 Anunciarme aquí', pz_cta_aria: 'Anunciarme aquí: {name}', pz_open_aria: 'Abrir la ficha de {name} · {nivel}',
-      pz_directo: 'En directo', pz_dooh: 'Previo DooH', pz_circuito: 'Programación del circuito', pz_ninguno: 'Sin previo todavía',
+      pz_demo: 'Demo · Creativo', pz_directo: 'En directo', pz_dooh: 'Previo DooH', pz_circuito: 'Programación del circuito', pz_ninguno: 'Sin previo todavía',
       pz_cargando: 'Cargando la programación…', pz_ver: '▶ Ver emitiendo', pz_pieza: '▶ Ver la pieza', pz_parar: '⏸ Parar',
       mp_mas: '+{n}', mp_mas_aria: 'Hay {n} Xpacios más en este punto: elegir' },
     en: { pz_cta: '💼 Advertise here', pz_cta_aria: 'Advertise here: {name}', pz_open_aria: 'Open {name} · {nivel}',
-      pz_directo: 'Live', pz_dooh: 'DooH preview', pz_circuito: 'Circuit programme', pz_ninguno: 'No preview yet',
+      pz_demo: 'Demo · Creative', pz_directo: 'Live', pz_dooh: 'DooH preview', pz_circuito: 'Circuit programme', pz_ninguno: 'No preview yet',
       pz_cargando: 'Loading the programme…', pz_ver: '▶ Watch it playing', pz_pieza: '▶ Play the spot', pz_parar: '⏸ Stop',
       mp_mas: '+{n}', mp_mas_aria: '{n} more venues at this spot: choose' },
   };
@@ -121,6 +121,8 @@
     const f = fuentes || {};
     const vale = u => !!u && !(fallidas && fallidas.has(u));
     const pendiente = f.circuito === 'pendiente';
+    const dm = f.demo;
+    if (dm && vale(dm.poster)) return { nivel: 'demo', poster: dm.poster, video: null, title: dm.title || '', demo: true };
     const d = f.directo;
     if (d && vale(d.poster)) return { nivel: 'directo', poster: d.poster, video: vale(d.video) ? d.video : null, title: d.title || '' };
     if (d && vale(d.video)) return { nivel: 'directo', poster: null, video: d.video, title: d.title || '' };   // sin póster (o falló): el vídeo
@@ -163,7 +165,7 @@
       if (r.l < m.left || r.r > ancho - m.right || r.t < m.top || r.b > alto - m.bottom) continue;
       if (tapas.some(t => cruza(r, t))) continue;
       const propios = new Set([String(p.id)].concat((p.compartidos || []).map(String)));
-      if (evitar.some(e => !propios.has(String(e.id)) && cruza(r, { l: e.x - (e.r || 10), r: e.x + (e.r || 10), t: e.y - (e.r || 10), b: e.y + (e.r || 10) }))) continue;
+      if (!(+p.prioridad < 0) && evitar.some(e => !propios.has(String(e.id)) && cruza(r, { l: e.x - (e.r || 10), r: e.x + (e.r || 10), t: e.y - (e.r || 10), b: e.y + (e.r || 10) }))) continue;
       candidatos.push({ p, r, d: Math.hypot(p.x - cx, p.y - cy), pr: Number.isFinite(+p.prioridad) ? +p.prioridad : 0 });
     }
     candidatos.sort((a, b) => a.pr - b.pr || a.d - b.d || String(a.p.id).localeCompare(String(b.p.id)));
@@ -307,6 +309,7 @@
     }
     // Barata (sin leer localStorage), para ordenar miles de puntos: 0 = tiene previo; 1 = aún no se sabe; 2 = no tiene.
     function prioridadDe(loc, tag) {
+      if (typeof d.tieneDemo === 'function' && d.tieneDemo(loc)) return -1;
       if ((loc.previo && https(loc.previo.imagen) && !fallidas.has(loc.previo.imagen)) || (typeof d.enDirecto === 'function' && d.enDirecto(loc))) return 0;
       const c = tag ? circuitos.get(tag) : null;
       if (c && c.datos && !fallidas.has(c.datos.poster)) return 0;
@@ -445,6 +448,16 @@
         if (px.x < 0 || px.y < 0 || px.x > rect.width || px.y > rect.height) continue;
         const tag = etiquetaStock(loc); if (tag) tags.add(tag);
         puntos.push({ id, x: px.x, y: px.y, prioridad: prioridadDe(loc, tag) });
+      }
+      if (typeof d.demoIds === 'function') {
+        const ya = new Set(puntos.map(p => String(p.id)));
+        for (const id of d.demoIds() || []) {
+          if (ya.has(String(id))) continue;
+          const loc = d.loc(id); if (!loc || !Array.isArray(loc.coords)) continue;
+          const px = map.project(loc.coords);
+          if (px.x < 0 || px.y < 0 || px.x > rect.width || px.y > rect.height) continue;
+          puntos.push({ id, x: px.x, y: px.y, prioridad: -1 });
+        }
       }
       // Los hashtags de lo que se ve (un puñado: hay ~20 en todo el catálogo) se piden una vez por sesión; al llegar,
       // se vuelve a elegir con lo que se sepa.

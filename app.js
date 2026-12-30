@@ -4382,16 +4382,39 @@ function previosMargenes() {
   const cabecera = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-header-height')) || 64;
   return {top: Math.max(cabecera, bajo) + 8, right: 8, bottom: 64, left: 8};
 }
+// Previos demo publicados por Admirito Creativo (30-dic-2026): solo en este navegador, sin coste ni cargos.
+const DEMO_PREVIOS_KEY = 'admira_biz_previos_demo_v1';
+const DEMO_PREVIOS = new Map();
+try {
+  const rawDemo = localStorage.getItem(DEMO_PREVIOS_KEY);
+  const arrDemo = rawDemo ? JSON.parse(rawDemo) : [];
+  if (Array.isArray(arrDemo)) {
+    for (const item of arrDemo) {
+      if (item && typeof item.id === 'string' && typeof item.poster === 'string' && /^(?:data:image\/svg\+xml|https:\/\/)/.test(item.poster)) {
+        DEMO_PREVIOS.set(item.id, { poster: item.poster, title: String(item.title || ''), advertiser: String(item.advertiser || ''), aleatorio: !!item.aleatorio, creadoEn: item.creadoEn || '' });
+      }
+    }
+  }
+} catch (_) {}
+function guardarDemoPrevios() {
+  try {
+    const arr = Array.from(DEMO_PREVIOS.entries()).slice(-20).map(([id, v]) => ({ id, ...v }));
+    localStorage.setItem(DEMO_PREVIOS_KEY, JSON.stringify(arr));
+  } catch (_) {}
+}
 function previosFuentes(loc) {
   const Z = window.AdmiraPreviosZoom, sc = emitScreenOf(loc);
   const fachada = previoViews(loc).find(v => v.key === 'fachada');
-  return {directo: sc ? Z.itemEnDirecto(EMIT_NOW[sc], Date.now(), EMIT_FRESH_MS) : null, dooh: fachada ? fachada.previo : null,
+  const demo = DEMO_PREVIOS.get(loc.id) || null;
+  return {demo, directo: sc ? Z.itemEnDirecto(EMIT_NOW[sc], Date.now(), EMIT_FRESH_MS) : null, dooh: fachada ? fachada.previo : null,
     orientacion: Z.orientacionDe(loc), tag: Z.etiquetaStock(loc)};
 }
 const previosZoom = window.AdmiraPreviosZoom && !map.sinWebGL ? window.AdmiraPreviosZoom.crear({
   map, maplibregl: window.maplibregl, t, lang: () => LANG,
   loc: id => LOC_BY_ID.get(id),
   fuentes: previosFuentes,
+  tieneDemo: loc => !!(loc && DEMO_PREVIOS.has(loc.id)),
+  demoIds: () => Array.from(DEMO_PREVIOS.keys()),
   enDirecto: loc => { const sc = emitScreenOf(loc); return !!(sc && window.AdmiraPreviosZoom.itemEnDirecto(EMIT_NOW[sc], Date.now(), EMIT_FRESH_MS)); },
   ocupado: () => !!(tourRun || circuitDemo.running || tourCamera.isNavigating() || previoState.open),
   activa: () => (activeLocation && panel.classList.contains('open')) ? activeLocation.id : null,
@@ -6484,6 +6507,72 @@ window.AdmiraCommercialContext = {
     return true;
   },
   activo: () => activeLocation ? activeLocation.id : null,
+  candidatosMapa() {
+    const Z = window.AdmiraPreviosZoom;
+    const vis = [];
+    try {
+      if (map && typeof map.getBounds === 'function') {
+        const b = map.getBounds();
+        for (const loc of LOC_BY_ID.values()) {
+          if (!loc || !Array.isArray(loc.coords) || loc.coords.length < 2) continue;
+          if (b.contains(loc.coords)) vis.push(loc);
+          if (vis.length >= 60) break;
+        }
+      }
+    } catch (_) {}
+    const base = vis.length ? vis : currentCircuitItems().slice(0, 60);
+    return base.map(loc => {
+      const n = window.__previosZoom && typeof window.__previosZoom.nivelSiSeSabe === 'function' ? window.__previosZoom.nivelSiSeSabe(loc) : null;
+      return {
+        id: loc.id, name: loc.name || loc.nombre || loc.id,
+        addr: typeof loc.addr === 'string' ? loc.addr : '',
+        coords: Array.isArray(loc.coords) ? loc.coords.slice(0, 2) : null,
+        orientacion: Z ? Z.orientacionDe(loc) : 'vertical',
+        sinPrevio: !DEMO_PREVIOS.has(loc.id) && (!n || n.nivel === 'ninguno')
+      };
+    });
+  },
+  publicarPrevio(id, anuncio) {
+    const loc = LOC_BY_ID.get(id);
+    if (!loc || !anuncio || typeof anuncio.poster !== 'string' || !/^(?:data:image\/svg\+xml|https:\/\/)/.test(anuncio.poster)) return false;
+    DEMO_PREVIOS.set(loc.id, { poster: anuncio.poster, title: String(anuncio.title || ''), advertiser: String(anuncio.advertiser || ''), aleatorio: !!anuncio.aleatorio, creadoEn: anuncio.creadoEn || new Date().toISOString() });
+    guardarDemoPrevios();
+    try {
+      if (map && typeof map.getZoom === 'function' && map.getZoom() < 14) {
+        this.enfocarUbicacion(loc.id);
+      }
+      if (window.__previosZoom) {
+        window.__previosZoom.actualizar();
+        window.__previosZoom.programar();
+        if (activeLocation && activeLocation.id === loc.id) window.__previosZoom.ficha(activeLocation, document.getElementById('p-emite'));
+      }
+    } catch (_) {}
+    return true;
+  },
+  quitarPrevio(id) {
+    if (!DEMO_PREVIOS.delete(id)) return false;
+    guardarDemoPrevios();
+    try {
+      if (window.__previosZoom) {
+        window.__previosZoom.actualizar();
+        window.__previosZoom.programar();
+        if (activeLocation && activeLocation.id === id) window.__previosZoom.ficha(activeLocation, document.getElementById('p-emite'));
+      }
+    } catch (_) {}
+    return true;
+  },
+  enfocarUbicacion(id) {
+    const loc = LOC_BY_ID.get(id);
+    if (!loc || !Array.isArray(loc.coords) || !map) return false;
+    try {
+      const z = Math.max(15.2, typeof map.getZoom === 'function' ? map.getZoom() : 15.2);
+      if (typeof map.easeTo === 'function') map.easeTo({ center: loc.coords, zoom: z, duration: 550 });
+      else if (typeof map.jumpTo === 'function') map.jumpTo({ center: loc.coords, zoom: z });
+      setTimeout(() => { try { if (window.__previosZoom) { window.__previosZoom.actualizar(); window.__previosZoom.programar(); } } catch (_) {} }, 650);
+    } catch (_) {}
+    return true;
+  },
+  previosDemo: () => Array.from(DEMO_PREVIOS.keys()),
   hideLocations() {
     const panel=document.getElementById('circuit-panel');if(panel)panel.hidden=true;
     document.getElementById('header-circuit-btn')?.classList.remove('active');
